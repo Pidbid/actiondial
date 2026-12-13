@@ -1,6 +1,35 @@
+import assert from 'node:assert/strict'
 import {selectMode,controls} from './src/common/capture.js'
 import {cameraNotification, enableDescriptor, decision, pairingTimeout} from './src/common/handshake.js'
 import {discover, inspectServices, uuid16, writeFrame} from './src/common/gatt.js'
+import {packet, decoder, pairing, status, isCamera} from './src/common/osmo.js'
+const fixture = Buffer.from('AA330002000000000100982F00197856341206383456789ABC00000000000000000000000000000000FE1F00000000796C667C','hex')
+const identity = [120,86,52,18,56,52,86,120,154,188]
+assert.deepEqual(Buffer.from(packet(1,25,pairing(identity,true,8190))),fixture)
+assert.equal(pairing(identity,false,1234)[26],1)
+const mode = Buffer.from('AA1B000100000000050057EE1D04000033FF0A01473936F4FAE1D0','hex')
+assert.deepEqual(Buffer.from(packet(5,0x1d04,[0,0,51,255,10,1,71,57,54],1)),mode)
+const frames = []
+const feed = decoder((n,c,ack,p) => frames.push([n,c,ack,p.length]))
+const damaged = Buffer.from(fixture)
+damaged[14] ^= 1
+feed(damaged)
+feed([170,88,55])
+feed(fixture.subarray(0,12))
+feed(Buffer.concat([fixture.subarray(12),mode]))
+assert.deepEqual(frames,[[1,25,false,33],[5,0x1d04,false,9]])
+assert.equal(isCamera({data:[2,1,6,6,255,170,8,0,0,250]}),true)
+assert.equal(isCamera({data:[6,255,170,8,0,0,0]}),false)
+const p = new Uint8Array(38)
+p[0]=1; p[1]=3; p[5]=65; p[37]=88
+assert.equal(status(p).info,'录制中  1:05')
+assert.equal(status(p).action,'停止录制')
+p[0]=5; p[1]=1
+assert.equal(status(p).action,'拍照')
+p[28]=3
+assert.equal(status(p).sleep,true)
+console.log('DJI vectors, packet reassembly, CRC rejection, advertising and camera status passed')
+
 const rx = {characteristicUuid:'0000fff4-0000-1000-8000-00805f9b34fb'}
 const tx = {characteristicUuid:'0xFFF5'}
 const camera = {serviceUuid:'0xFFF0', characteristics:[rx,tx]}
