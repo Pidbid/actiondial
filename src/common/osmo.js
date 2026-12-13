@@ -26,13 +26,59 @@ export function packet(seq, cmd, payload, type = 2) {
 }
 
 // A notification may contain only part of a frame, or several frames.
+export function decoder(receive, stats = {}) {
   const bytes = new Uint8Array(1024)
   const view = new DataView(bytes.buffer)
+  let count = 0, expected = 0
+  stats.aa = stats.telemetry = stats.header = stats.bad = stats.total = 0
+  stats.longest = stats.restart = stats.declared = 0
+  function discard(n) {
+    expected = 0
+    while (n < count && bytes[n] !== 0xaa) n++
+    count -= n
+    for (let j = 0; j < count; j++) bytes[j] = bytes[n+j]
+  }
   return function feed(buffer) {
+    const input = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)
+    stats.total += input.length
+    stats.longest = Math.max(stats.longest, input.length)
+    // A valid fresh header on a notification boundary supersedes a truncated frame.
+    if (count && input.length >= 14 && input[0] === 0xaa && input[4] === 0 &&
+        (input[1] | ((input[2] & 3) << 8)) >= 18 &&
+        crc(input, 10, 0xa001) === (input[10] | (input[11] << 8))) {
+      stats.restart++
+      count = expected = 0
+    }
+    if (input[0] === 0x55) {
+      stats.telemetry++
+      // A complete DUML notification may interrupt a fragmented R SDK reply.
+      if (input.length >= 13 && (input[1] | ((input[2] & 3) << 8)) === input.length) return
+    }
     for (let i = 0; i < input.length; i++) {
+      if (input[i] === 0xaa) stats.aa++
       if (!count && input[i] !== 0xaa) continue
       bytes[count++] = input[i]
+      while (count >= 12) {
+        if (!expected) {
+          const size = view.getUint16(1, true) & 0x3ff
+          if (size < 18 || bytes[4] || crc(bytes,10,0xa001) !== view.getUint16(10,true)) {
+            discard(1)
+            continue
+          }
+          expected = size
+          stats.header++
         }
+        const len = expected
+        if (count >= 14 && bytes[12] === 0 && bytes[13] === 0x19) stats.declared = Math.max(stats.declared, len)
+        if (count < len) break
+        if (crc(bytes,len-4,0xedb88320) !== view.getUint32(len-4,true)) {
+          stats.bad++
+          discard(1)
+          continue
+        }
+        receive(view.getUint16(8,true), bytes[12]*256 + bytes[13],
+          !!(bytes[3] & 32), bytes.subarray(14,len-4))
+        discard(len)
       }
     }
   }

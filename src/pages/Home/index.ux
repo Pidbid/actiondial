@@ -1,18 +1,67 @@
 <template>
   <div class="screen">
+    <p class="title">{{ title }}</p>
+    <div class="row" if="live">
+      <p if="isPhoto" class="chosen" on:click="photo">照片</p>
+      <p if="!isPhoto" class="tab" on:click="photo">照片</p>
+      <p if="isVideo" class="chosen" on:click="video">视频</p>
+      <p if="!isVideo" class="tab" on:click="video">视频</p>
+    </div>
+    <p class="info">{{ info }}</p>
+    <p if="!live" class="connect" on:click="main">{{ button }}</p>
+    <p if="tone === 'photo'" class="photo" on:click="main">{{ button }}</p>
+    <p if="tone === 'video'" class="video" on:click="main">{{ button }}</p>
+    <p if="tone === 'stop'" class="stop" on:click="main">{{ button }}</p>
+    <p if="tone === 'busy'" class="busy">{{ button }}</p>
+    <p class="more" if="alt" on:click="more">{{ alt }}</p>
+    <p class="close" if="exitLabel" on:click="close">{{ exitLabel }}</p>
   </div>
 </template>
 <script>
 import { remote, disconnect } from '../../common/remote.js'
 let session
 export default {
+  data: {title:'ACTION  5  PRO', info:'请先开启相机', button:'搜索相机', alt:'', exitLabel:'', live:false, isPhoto:false,isVideo:false,tone:''},
+  update(title, info, button, alt, ui) {
+    this.title = title
+    this.info = info
+    this.button = button
+    this.alt = alt
+    this.live = !!ui
+    this.tone = ui ? ui.tone : ''
+    this.exitLabel = ''
+    if (ui) {
+      this.isPhoto = ui.mode === 5
+      this.isVideo = ui.mode === 1
+      if (!ui.locked) this.exitLabel = '断开连接'
+    } else if (button === '重新搜索') session = null
+  },
   main() {
+    if (!session) session = remote((...args) => this.update(...args), true)
     session.main()
   },
+  photo() { if (session) session.mode(5) },
+  video() { if (session) session.mode(1) },
   more() { if (session && this.alt) session.more() },
   close() { if (this.exitLabel) disconnect() },
+  onReady() { this.main() },
   onDestroy() { disconnect(); session = null }
 }
 </script>
 <style>
+.screen { display:flex; flex-direction:column; align-items:center; justify-content:center; background-color:#09121b; }
+p { text-align:center; color:#ffffff; }
+.title { color:#72e4cd; font-size:26px; margin-bottom:14px; }
+.row { display:flex; flex-direction:row; justify-content:center; }
+.tab { font-size:30px; width:136px; padding:12px 0; border-radius:32px; background-color:#253443; margin:0 6px; }
+.chosen { font-size:30px; width:136px; padding:12px 0; border-radius:32px; margin:0 6px; background-color:#70e5cc; color:#061a21; }
+.info { font-size:31px; margin:14px 0; }
+.connect, .photo, .video, .stop, .busy { font-size:40px; border-radius:55px; width:280px; padding:23px 0; }
+.connect { background-color:#70e5cc; color:#061a21; }
+.photo { background-color:#ffffff; color:#09121b; }
+.video { background-color:#cf342d; }
+.stop { background-color:#ffe5de; color:#a92219; }
+.busy { background-color:#344455; }
+.more { margin-top:13px; font-size:28px; color:#70e5cc; width:230px; padding:10px 0; }
+.close { margin-top:16px; font-size:23px; color:#a7bbcd; padding:9px 0; width:162px; }
 </style>
