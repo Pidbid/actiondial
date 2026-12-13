@@ -1,0 +1,4 @@
+  "scripts": {
+    "build": "XDG_DATA_HOME=\"$PWD/config\" gx build -f -d actiondial-round",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test.mjs"
+  },
