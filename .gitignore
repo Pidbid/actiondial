@@ -1,0 +1,4 @@
+node_modules/
+.glyphix-work/
+*.log
+.DS_Store
