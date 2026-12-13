@@ -1,2 +1,11 @@
+{
+  "package": "org.actiondial.remote",
+  "name": "腕上快门",
+  "icon": "/assets/icon.png",
   "versionName": "0.0.1",
   "versionCode": 1,
+  "features": [],
+  "permissions": [{"name":"watch.permission.BLUETOOTH"}],
+  "config": {"designWidth": 466},
+  "router": {"entry":"pages/Home", "pages":{"pages/Home":{"component":"index"}}}
+}

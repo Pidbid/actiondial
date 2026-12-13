@@ -1,0 +1,18 @@
+<template>
+  <div class="screen">
+  </div>
+</template>
+<script>
+import { remote, disconnect } from '../../common/remote.js'
+let session
+export default {
+  main() {
+    session.main()
+  },
+  more() { if (session && this.alt) session.more() },
+  close() { if (this.exitLabel) disconnect() },
+  onDestroy() { disconnect(); session = null }
+}
+</script>
+<style>
+</style>
